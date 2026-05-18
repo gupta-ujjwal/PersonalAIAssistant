@@ -1,0 +1,32 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "zarvis",
+      "intents": [
+        { "name": "AMAZON.HelpIntent", "samples": [] },
+        { "name": "AMAZON.StopIntent", "samples": [] },
+        { "name": "AMAZON.CancelIntent", "samples": [] },
+        { "name": "AMAZON.FallbackIntent", "samples": [] },
+        {
+          "name": "AskZarvisIntent",
+          "slots": [
+            { "name": "query", "type": "AMAZON.SearchQuery" }
+          ],
+          "samples": [
+            "to {query}",
+            "for {query}",
+            "about {query}",
+            "that {query}",
+            "if {query}",
+            "whether {query}",
+            "i want to {query}",
+            "i need to {query}",
+            "can you {query}",
+            "please {query}"
+          ]
+        }
+      ],
+      "types": []
+    }
+  }
+}

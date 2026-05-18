@@ -150,13 +150,15 @@ async def handle_dashboard_stats(request: web.Request) -> web.Response:
         tasks_by_status[t["status"]] = tasks_by_status.get(t["status"], 0) + 1
         tasks_by_priority[t["priority"]] = tasks_by_priority.get(t["priority"], 0) + 1
 
-    return web.json_response({
-        "tasks_total": len(all_tasks),
-        "tasks_by_status": tasks_by_status,
-        "tasks_by_priority": tasks_by_priority,
-        "due_today_count": len(due_today),
-        "due_today": due_today,
-    })
+    return web.json_response(
+        {
+            "tasks_total": len(all_tasks),
+            "tasks_by_status": tasks_by_status,
+            "tasks_by_priority": tasks_by_priority,
+            "due_today_count": len(due_today),
+            "due_today": due_today,
+        }
+    )
 
 
 async def handle_reminders_list(request: web.Request) -> web.Response:
@@ -283,6 +285,11 @@ def create_webapp(
     reminders_db: RemindersDB | None = None,
     learning_db=None,
     allowed_origins: set[str] | None = None,
+    ai_client=None,
+    bot=None,
+    alexa_user_map: dict[str, int] | None = None,
+    alexa_skill_id: str = "",
+    alexa_deadline: float = 7.0,
 ) -> web.Application:
     app = web.Application(middlewares=[cors_middleware])
     app["bot_token"] = bot_token
@@ -303,6 +310,18 @@ def create_webapp(
     app.router.add_get("/api/settings", handle_settings_get)
     app.router.add_patch("/api/settings", handle_settings_patch)
 
+    # Alexa skill endpoint — registered only when at least one user is mapped,
+    # so unsetting ALEXA_USER_MAP fully disables the feature (rollback path).
+    if alexa_user_map:
+        from src.webapp.alexa import handle_alexa_request
+
+        app["ai_client"] = ai_client
+        app["bot"] = bot
+        app["alexa_user_map"] = alexa_user_map
+        app["alexa_skill_id"] = alexa_skill_id
+        app["alexa_deadline"] = alexa_deadline
+        app.router.add_post("/alexa", handle_alexa_request)
+
     # Frontend
     app.router.add_get("/", handle_index)
     static_dir = os.path.join(os.path.dirname(__file__), "static")
@@ -319,11 +338,24 @@ async def start_webapp(
     reminders_db: RemindersDB | None = None,
     learning_db=None,
     allowed_origins: set[str] | None = None,
+    ai_client=None,
+    bot=None,
+    alexa_user_map: dict[str, int] | None = None,
+    alexa_skill_id: str = "",
+    alexa_deadline: float = 7.0,
 ) -> web.AppRunner:
     app = create_webapp(
-        bot_token, notes_db, tasks_db,
-        reminders_db=reminders_db, learning_db=learning_db,
+        bot_token,
+        notes_db,
+        tasks_db,
+        reminders_db=reminders_db,
+        learning_db=learning_db,
         allowed_origins=allowed_origins,
+        ai_client=ai_client,
+        bot=bot,
+        alexa_user_map=alexa_user_map,
+        alexa_skill_id=alexa_skill_id,
+        alexa_deadline=alexa_deadline,
     )
     runner = web.AppRunner(app)
     await runner.setup()

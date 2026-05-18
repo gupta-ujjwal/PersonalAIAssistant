@@ -63,30 +63,59 @@ async def start_bot(config: Config) -> None:
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
 
-    # Start Mini App web server
+    # The agent is built here (not inside the Dispatcher block) so the web
+    # server below can share this exact instance — voice and Telegram drive the
+    # same brain and the same in-memory conversation history.
+    ai_client = AIClient(
+        config,
+        notes_db,
+        web_fetcher,
+        learning_db,
+        reminders_db,
+        tasks_db,
+        digest_db,
+        embeddings_db,
+        embedder,
+    )
+
+    # Start the web server when the Mini App OR the Alexa skill is configured.
     webapp_runner = None
-    if config.webapp_url:
-        from urllib.parse import urlparse
-        parsed = urlparse(config.webapp_url)
-        origin = f"{parsed.scheme}://{parsed.netloc}"
+    if config.webapp_url or config.alexa_enabled:
+        allowed_origins: set[str] = set()
+        if config.webapp_url:
+            from urllib.parse import urlparse
+
+            parsed = urlparse(config.webapp_url)
+            allowed_origins = {f"{parsed.scheme}://{parsed.netloc}"}
         webapp_runner = await start_webapp(
             bot_token=config.telegram_bot_token,
             notes_db=notes_db,
             tasks_db=tasks_db,
             port=config.webapp_port,
-            allowed_origins={origin},
+            allowed_origins=allowed_origins,
+            ai_client=ai_client,
+            bot=bot,
+            alexa_user_map=config.alexa_user_map,
+            alexa_skill_id=config.alexa_skill_id,
+            alexa_deadline=config.alexa_response_deadline,
         )
-        # Set the bot menu button to open the Mini App
-        try:
-            await bot.set_chat_menu_button(
-                menu_button=MenuButtonWebApp(
-                    text="Notes & Tasks",
-                    web_app=WebAppInfo(url=config.webapp_url),
+        if config.webapp_url:
+            # Set the bot menu button to open the Mini App
+            try:
+                await bot.set_chat_menu_button(
+                    menu_button=MenuButtonWebApp(
+                        text="Notes & Tasks",
+                        web_app=WebAppInfo(url=config.webapp_url),
+                    )
                 )
+                logger.info("Mini App menu button set to %s", config.webapp_url)
+            except Exception:
+                logger.exception("Failed to set Mini App menu button")
+        if config.alexa_enabled:
+            logger.info(
+                "Alexa skill endpoint enabled at POST /alexa (%d mapped user(s))",
+                len(config.alexa_user_map),
             )
-            logger.info("Mini App menu button set to %s", config.webapp_url)
-        except Exception:
-            logger.exception("Failed to set Mini App menu button")
 
     scheduler = ReminderScheduler(bot, reminders_db)
     scheduler.set_digest_deps(digest_db, notes_db, tasks_db, reminders_db, learning_db)
@@ -98,10 +127,7 @@ async def start_bot(config: Config) -> None:
     )
 
     dp = Dispatcher()
-    dp["ai_client"] = AIClient(
-        config, notes_db, web_fetcher, learning_db, reminders_db, tasks_db, digest_db,
-        embeddings_db, embedder,
-    )
+    dp["ai_client"] = ai_client
     dp["notes_db"] = notes_db
     dp["reminders_db"] = reminders_db
     dp["tasks_db"] = tasks_db

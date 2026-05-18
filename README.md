@@ -16,6 +16,7 @@ A personal AI assistant that lives in Telegram. It uses LiteLLM (via a compatibl
 - **Learning & Preferences** — the assistant learns your communication style over time (tone, verbosity, formatting) and adapts
 - **Data Export** — export all your data (notes, tasks, reminders, preferences) as JSON or Markdown
 - **Persistent Storage** — all data is stored in SQLite databases under a configurable data directory
+- **Voice via Alexa** — talk to the same assistant hands-free through an Amazon Echo (optional custom skill, see [docs/alexa-setup.md](docs/alexa-setup.md))
 
 ## Project Structure
 
@@ -82,6 +83,9 @@ A personal AI assistant that lives in Telegram. It uses LiteLLM (via a compatibl
 | `WHISPER_MODEL`      | No       | `whisper-1`                    | Model name for audio transcription                                          |
 | `LOG_LEVEL`          | No       | `INFO`                         | Logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`)                         |
 | `DATA_DIR`           | No       | `data`                         | Directory for SQLite databases and persistent storage                       |
+| `ALEXA_USER_MAP`     | No       | (empty)                        | `alexaUserId:telegramUserId` pairs; enables the `/alexa` endpoint when set   |
+| `ALEXA_SKILL_ID`     | No       | (empty)                        | Alexa skill ID; when set, requests for other skills are rejected             |
+| `ALEXA_RESPONSE_DEADLINE` | No  | `7.0`                          | Seconds to wait before deferring a slow voice reply to Telegram              |
 
 ## How to Run
 
@@ -113,6 +117,30 @@ The bot starts in long-polling mode and logs to stdout.
 | `/preferences`              | View your saved preferences              |
 | `/digest`                   | View or toggle daily digest settings     |
 | `/export [json\|markdown]`  | Export all your data as a file           |
+
+## Voice Setup (Alexa)
+
+The assistant can also be driven hands-free from an Amazon Echo. You speak to
+Alexa, Amazon forwards the request to a `/alexa` route on the assistant's web
+server, and the **same agent** that powers Telegram answers — voice and text
+share one conversation history and one set of notes, tasks, and reminders.
+
+The `/alexa` endpoint is **disabled by default**. It is registered only when
+`ALEXA_USER_MAP` is set, so the feature is fully opt-in.
+
+High-level steps (see [docs/alexa-setup.md](docs/alexa-setup.md) for the full
+walkthrough):
+
+1. **Expose the server over HTTPS** — the server binds `127.0.0.1` and speaks
+   plain HTTP, so put a tunnel in front: ngrok with a static domain, a
+   Cloudflare Tunnel, or your own domain behind a reverse proxy.
+2. **Create a custom skill** in the [Alexa Developer Console](https://developer.amazon.com/alexa/console/ask)
+   and import [`alexa/interaction-model.json`](alexa/interaction-model.json).
+3. **Set the skill's endpoint** to your HTTPS URL (`https://<host>/alexa`).
+4. **Map users** — put `alexaUserId:telegramUserId` pairs in `ALEXA_USER_MAP`,
+   set `ALEXA_SKILL_ID`, and restart.
+
+Then: *"Alexa, ask Zarvis to add milk to my shopping list."*
 
 ## Development
 
