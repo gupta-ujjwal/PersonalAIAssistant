@@ -118,6 +118,30 @@ The bot starts in long-polling mode and logs to stdout.
 | `/digest`                   | View or toggle daily digest settings     |
 | `/export [json\|markdown]`  | Export all your data as a file           |
 
+## Voice Setup (Alexa)
+
+The assistant can also be driven hands-free from an Amazon Echo. You speak to
+Alexa, Amazon forwards the request to a `/alexa` route on the assistant's web
+server, and the **same agent** that powers Telegram answers — voice and text
+share one conversation history and one set of notes, tasks, and reminders.
+
+The `/alexa` endpoint is **disabled by default**. It is registered only when
+`ALEXA_USER_MAP` is set, so the feature is fully opt-in.
+
+High-level steps (see [docs/alexa-setup.md](docs/alexa-setup.md) for the full
+walkthrough):
+
+1. **Expose the server over HTTPS** — the server binds `127.0.0.1` and speaks
+   plain HTTP, so put a tunnel in front: ngrok with a static domain, a
+   Cloudflare Tunnel, or your own domain behind a reverse proxy.
+2. **Create a custom skill** in the [Alexa Developer Console](https://developer.amazon.com/alexa/console/ask)
+   and import [`alexa/interaction-model.json`](alexa/interaction-model.json).
+3. **Set the skill's endpoint** to your HTTPS URL (`https://<host>/alexa`).
+4. **Map users** — put `alexaUserId:telegramUserId` pairs in `ALEXA_USER_MAP`,
+   set `ALEXA_SKILL_ID`, and restart.
+
+Then: *"Alexa, ask Zarvis to add milk to my shopping list."*
+
 ## Development
 
 Install dev dependencies:
