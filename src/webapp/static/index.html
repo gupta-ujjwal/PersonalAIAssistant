@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>AI Assistant</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --text: var(--tg-theme-text-color, #000000);
+    --hint: var(--tg-theme-hint-color, #999999);
+    --link: var(--tg-theme-link-color, #2678b6);
+    --btn: var(--tg-theme-button-color, #2678b6);
+    --btn-text: var(--tg-theme-button-text-color, #ffffff);
+    --secondary-bg: var(--tg-theme-secondary-bg-color, #f0f0f0);
+    --section-bg: var(--tg-theme-section-bg-color, var(--bg));
+    --border: rgba(0,0,0,0.08);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--secondary-bg);
+    color: var(--text);
+    min-height: 100vh;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  .tabs {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab {
+    flex: 1;
+    padding: 12px 0;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--hint);
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    transition: color 0.2s, border-color 0.2s;
+  }
+
+  .tab.active {
+    color: var(--btn);
+    border-bottom-color: var(--btn);
+  }
+
+  .search-bar {
+    padding: 8px 16px;
+    background: var(--bg);
+  }
+
+  .search-bar input {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--secondary-bg);
+    color: var(--text);
+    font-size: 15px;
+    outline: none;
+  }
+
+  .search-bar input::placeholder { color: var(--hint); }
+
+  .filter-bar {
+    display: flex;
+    gap: 8px;
+    padding: 8px 16px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .filter-bar::-webkit-scrollbar { display: none; }
+
+  .filter-chip {
+    padding: 6px 14px;
+    border-radius: 16px;
+    font-size: 13px;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--hint);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .filter-chip.active {
+    background: var(--btn);
+    color: var(--btn-text);
+    border-color: var(--btn);
+  }
+
+  .content { padding: 0 0 24px; }
+
+  .section-header {
+    padding: 16px 16px 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--hint);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .card-list { padding: 0 16px; }
+
+  .card {
+    background: var(--section-bg);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 8px;
+    border: 1px solid var(--border);
+    transition: transform 0.1s;
+  }
+
+  .card:active { transform: scale(0.98); }
+
+  /* Notes card */
+  .note-title {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    line-height: 1.3;
+  }
+
+  .note-content {
+    font-size: 14px;
+    color: var(--hint);
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .note-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--hint);
+  }
+
+  .tags {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  .tag {
+    padding: 2px 8px;
+    border-radius: 8px;
+    background: var(--secondary-bg);
+    font-size: 11px;
+    color: var(--link);
+  }
+
+  /* Tasks card */
+  .task-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .task-check {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 2px solid var(--hint);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 1px;
+  }
+
+  .task-check.done {
+    background: var(--btn);
+    border-color: var(--btn);
+  }
+
+  .task-check.done::after {
+    content: '';
+    width: 8px;
+    height: 5px;
+    border: 2px solid var(--btn-text);
+    border-top: none;
+    border-right: none;
+    transform: rotate(-45deg);
+    margin-top: -2px;
+  }
+
+  .task-info { flex: 1; min-width: 0; }
+
+  .task-title {
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+
+  .task-title.done {
+    text-decoration: line-through;
+    color: var(--hint);
+  }
+
+  .task-details {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--hint);
+  }
+
+  .priority-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .priority-critical { background: #ef4444; }
+  .priority-high { background: #f97316; }
+  .priority-medium { background: #eab308; }
+  .priority-low { background: #22c55e; }
+
+  .due-badge {
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .due-overdue { background: #fef2f2; color: #dc2626; }
+  .due-today { background: #fefce8; color: #ca8a04; }
+  .due-future { background: var(--secondary-bg); color: var(--hint); }
+
+  .empty-state {
+    text-align: center;
+    padding: 48px 24px;
+    color: var(--hint);
+  }
+
+  .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state .title { font-size: 16px; font-weight: 600; margin-bottom: 4px; color: var(--text); }
+  .empty-state .desc { font-size: 14px; }
+
+  .loading {
+    text-align: center;
+    padding: 48px;
+    color: var(--hint);
+    font-size: 14px;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 16px;
+    right: 16px;
+    background: #dc2626;
+    color: #fff;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 14px;
+    z-index: 100;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.3s, transform 0.3s;
+    pointer-events: none;
+  }
+
+  .toast.visible {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+
+  .view-toggle {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    background: var(--secondary-bg);
+    border-radius: 8px;
+    margin: 0 16px;
+  }
+
+  .view-btn {
+    flex: 1;
+    padding: 6px;
+    border: none;
+    background: none;
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--hint);
+    cursor: pointer;
+  }
+
+  .view-btn.active {
+    background: var(--bg);
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .grid-view {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 0 16px;
+  }
+
+  .grid-view .card {
+    margin-bottom: 0;
+  }
+
+  .grid-view .note-content {
+    -webkit-line-clamp: 4;
+    font-size: 13px;
+  }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast"></div>
+
+<div class="tabs">
+  <button class="tab active" data-tab="notes" onclick="switchTab('notes')">Notes</button>
+  <button class="tab" data-tab="tasks" onclick="switchTab('tasks')">Tasks</button>
+</div>
+
+<!-- Notes Tab -->
+<div id="notes-tab">
+  <div class="search-bar">
+    <input type="text" id="notes-search" placeholder="Search notes..." oninput="debounceSearch()">
+  </div>
+
+  <div style="display:flex;align-items:center;padding:8px 0;">
+    <div class="view-toggle">
+      <button class="view-btn active" data-view="list" onclick="setView('list')">List</button>
+      <button class="view-btn" data-view="grid" onclick="setView('grid')">Grid</button>
+    </div>
+  </div>
+
+  <div class="content">
+    <div id="notes-loading" class="loading">Loading notes...</div>
+    <div id="notes-empty" class="empty-state hidden">
+      <div class="icon">&#128221;</div>
+      <div class="title">No notes yet</div>
+      <div class="desc">Send a message to the bot to save notes</div>
+    </div>
+    <div id="notes-list" class="card-list"></div>
+  </div>
+</div>
+
+<!-- Tasks Tab -->
+<div id="tasks-tab" class="hidden">
+  <div class="search-bar">
+    <input type="text" id="tasks-search" placeholder="Search tasks..." oninput="debounceTaskSearch()">
+  </div>
+  <div class="filter-bar">
+    <button class="filter-chip active" data-filter="" onclick="filterTasks('')">All</button>
+    <button class="filter-chip" data-filter="todo" onclick="filterTasks('todo')">To Do</button>
+    <button class="filter-chip" data-filter="in_progress" onclick="filterTasks('in_progress')">In Progress</button>
+    <button class="filter-chip" data-filter="done" onclick="filterTasks('done')">Done</button>
+  </div>
+
+  <div class="content">
+    <div id="tasks-loading" class="loading">Loading tasks...</div>
+    <div id="tasks-empty" class="empty-state hidden">
+      <div class="icon">&#9745;</div>
+      <div class="title">No tasks yet</div>
+      <div class="desc">Tell the bot to create tasks for you</div>
+    </div>
+    <div id="tasks-list" class="card-list"></div>
+  </div>
+</div>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
+
+const initData = tg.initData || '';
+let currentTab = 'notes';
+let currentView = 'list';
+let currentFilter = '';
+let searchTimeout = null;
+let taskSearchTimeout = null;
+let notesCache = [];
+let tasksCache = [];
+
+function headers() {
+  return { 'Authorization': initData, 'Content-Type': 'application/json' };
+}
+
+// Tab switching
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  document.getElementById('notes-tab').classList.toggle('hidden', tab !== 'notes');
+  document.getElementById('tasks-tab').classList.toggle('hidden', tab !== 'tasks');
+
+  if (tab === 'notes' && notesCache.length === 0) loadNotes();
+  if (tab === 'tasks' && tasksCache.length === 0) loadTasks();
+}
+
+// View toggle (list/grid)
+function setView(view) {
+  currentView = view;
+  document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  renderNotes();
+}
+
+// Notes
+async function loadNotes(query) {
+  const loadEl = document.getElementById('notes-loading');
+  const emptyEl = document.getElementById('notes-empty');
+  const listEl = document.getElementById('notes-list');
+
+  loadEl.classList.remove('hidden');
+  emptyEl.classList.add('hidden');
+  listEl.innerHTML = '';
+
+  try {
+    const url = query ? `/api/notes?q=${encodeURIComponent(query)}` : '/api/notes';
+    const res = await fetch(url, { headers: headers() });
+    if (!res.ok) throw new Error('Failed to load notes');
+    const data = await res.json();
+    notesCache = data.notes || [];
+  } catch (e) {
+    notesCache = [];
+    showError('Could not load notes. Please try again.');
+  }
+
+  loadEl.classList.add('hidden');
+  renderNotes();
+}
+
+function renderNotes() {
+  const emptyEl = document.getElementById('notes-empty');
+  const listEl = document.getElementById('notes-list');
+
+  if (notesCache.length === 0) {
+    emptyEl.classList.remove('hidden');
+    listEl.innerHTML = '';
+    return;
+  }
+
+  emptyEl.classList.add('hidden');
+  listEl.className = currentView === 'grid' ? 'grid-view' : 'card-list';
+
+  listEl.innerHTML = notesCache.map(note => {
+    const title = note.title || '(untitled)';
+    const tags = note.tags ? note.tags.split(',').map(t => `<span class="tag">${esc(t.trim())}</span>`).join('') : '';
+    const date = formatDate(note.created_at);
+    return `<div class="card">
+      <div class="note-title">${esc(title)}</div>
+      <div class="note-content">${esc(note.content)}</div>
+      <div class="note-meta">
+        <div class="tags">${tags}</div>
+        <span>${date}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function debounceSearch() {
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(() => {
+    const q = document.getElementById('notes-search').value.trim();
+    loadNotes(q || undefined);
+  }, 300);
+}
+
+// Tasks
+async function loadTasks() {
+  const loadEl = document.getElementById('tasks-loading');
+  const emptyEl = document.getElementById('tasks-empty');
+  const listEl = document.getElementById('tasks-list');
+  const query = (document.getElementById('tasks-search')?.value || '').trim();
+
+  loadEl.classList.remove('hidden');
+  emptyEl.classList.add('hidden');
+  listEl.innerHTML = '';
+
+  try {
+    const params = new URLSearchParams();
+    if (currentFilter) params.set('status', currentFilter);
+    if (query) params.set('q', query);
+    const qs = params.toString();
+    const url = '/api/tasks' + (qs ? '?' + qs : '');
+    const res = await fetch(url, { headers: headers() });
+    if (!res.ok) throw new Error('Failed to load tasks');
+    const data = await res.json();
+    tasksCache = data.tasks || [];
+  } catch (e) {
+    tasksCache = [];
+    showError('Could not load tasks. Please try again.');
+  }
+
+  loadEl.classList.add('hidden');
+  renderTasks();
+}
+
+function debounceTaskSearch() {
+  clearTimeout(taskSearchTimeout);
+  taskSearchTimeout = setTimeout(() => loadTasks(), 300);
+}
+
+function renderTasks() {
+  const emptyEl = document.getElementById('tasks-empty');
+  const listEl = document.getElementById('tasks-list');
+
+  if (tasksCache.length === 0) {
+    emptyEl.classList.remove('hidden');
+    listEl.innerHTML = '';
+    return;
+  }
+
+  emptyEl.classList.add('hidden');
+  listEl.innerHTML = tasksCache.map(task => {
+    const isDone = task.status === 'done';
+    const dueBadge = task.due_date ? getDueBadge(task.due_date) : '';
+    const priorityClass = `priority-${task.priority || 'medium'}`;
+
+    return `<div class="card">
+      <div class="task-row">
+        <div class="task-check ${isDone ? 'done' : ''}" onclick="toggleTask(${task.id})"></div>
+        <div class="task-info">
+          <div class="task-title ${isDone ? 'done' : ''}">${esc(task.title)}</div>
+          <div class="task-details">
+            <span class="priority-dot ${priorityClass}"></span>
+            <span>${task.priority || 'medium'}</span>
+            ${dueBadge}
+            ${task.tags ? `<span>${esc(task.tags)}</span>` : ''}
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function filterTasks(status) {
+  currentFilter = status;
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.toggle('active', c.dataset.filter === status));
+  loadTasks();
+}
+
+async function toggleTask(taskId) {
+  try {
+    const res = await fetch(`/api/tasks/${taskId}/toggle`, { method: 'POST', headers: headers() });
+    if (res.ok) {
+      const data = await res.json();
+      const idx = tasksCache.findIndex(t => t.id === taskId);
+      if (idx !== -1) tasksCache[idx] = data.task;
+      renderTasks();
+      tg.HapticFeedback.impactOccurred('light');
+    }
+  } catch (e) { showError('Could not toggle task. Please try again.'); }
+}
+
+// Error display
+let toastTimer = null;
+function showError(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg || 'Something went wrong';
+  el.classList.add('visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('visible'), 4000);
+}
+
+// Helpers
+function esc(str) {
+  const d = document.createElement('div');
+  d.textContent = str || '';
+  return d.innerHTML;
+}
+
+function formatDate(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const now = new Date();
+  const diff = now - d;
+  if (diff < 86400000) return 'Today';
+  if (diff < 172800000) return 'Yesterday';
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function getDueBadge(dateStr) {
+  const due = new Date(dateStr);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const dueDay = new Date(due.getFullYear(), due.getMonth(), due.getDate());
+  const diff = (dueDay - today) / 86400000;
+
+  let cls, label;
+  if (diff < 0) { cls = 'due-overdue'; label = 'Overdue'; }
+  else if (diff === 0) { cls = 'due-today'; label = 'Today'; }
+  else { cls = 'due-future'; label = due.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+
+  return `<span class="due-badge ${cls}">${label}</span>`;
+}
+
+// Initial load
+loadNotes();
+</script>
+</body>
+</html>
