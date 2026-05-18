@@ -16,6 +16,7 @@ A personal AI assistant that lives in Telegram. It uses LiteLLM (via a compatibl
 - **Learning & Preferences** — the assistant learns your communication style over time (tone, verbosity, formatting) and adapts
 - **Data Export** — export all your data (notes, tasks, reminders, preferences) as JSON or Markdown
 - **Persistent Storage** — all data is stored in SQLite databases under a configurable data directory
+- **Voice via Alexa** — talk to the same assistant hands-free through an Amazon Echo (optional custom skill, see [docs/alexa-setup.md](docs/alexa-setup.md))
 
 ## Project Structure
 
@@ -82,6 +83,9 @@ A personal AI assistant that lives in Telegram. It uses LiteLLM (via a compatibl
 | `WHISPER_MODEL`      | No       | `whisper-1`                    | Model name for audio transcription                                          |
 | `LOG_LEVEL`          | No       | `INFO`                         | Logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`)                         |
 | `DATA_DIR`           | No       | `data`                         | Directory for SQLite databases and persistent storage                       |
+| `ALEXA_USER_MAP`     | No       | (empty)                        | `alexaUserId:telegramUserId` pairs; enables the `/alexa` endpoint when set   |
+| `ALEXA_SKILL_ID`     | No       | (empty)                        | Alexa skill ID; when set, requests for other skills are rejected             |
+| `ALEXA_RESPONSE_DEADLINE` | No  | `7.0`                          | Seconds to wait before deferring a slow voice reply to Telegram              |
 
 ## How to Run
 
